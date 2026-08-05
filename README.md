@@ -1,4 +1,7 @@
 # 💎 CoreVault AI: Institutional-Grade Wealth Guardian
+
+[![Showcase](https://img.shields.io/badge/📸_View-Project_Showcase-blue?style=for-the-badge)](./showcase.md)
+
 ### 🏆 Built for Professional Asset Management & Risk Diagnostics
 
 **CoreVault AI** is a high-performance wealth management platform that bridges the gap between retail investing and institutional risk management. Featuring real-time AI "Sentinel" diagnostics, automated target order execution, and deep "Investor DNA" profiling, it provides a professional-grade command center for the modern investor.
@@ -73,28 +76,6 @@ npm install
 ```bash
 npm run dev
 ```
----
-
-## 🎬 Live Demo & Screenshots
-
-### Dashboard Command Center
-<img width="1365" height="629" alt="image" src="https://github.com/user-attachments/assets/25eddba8-f84e-420a-9191-a9afd8b413fd" />
-
-### Portfolio Risk Diagnostics
-<img width="1365" height="630" alt="image" src="https://github.com/user-attachments/assets/8cbee1ac-930d-44c5-bf25-0698768663cd" />
-
-### Investor Identity (User Profile)
-<img width="1365" height="632" alt="image" src="https://github.com/user-attachments/assets/77998e71-7afc-41a1-8157-ed74bcaa9b6a" />
-
-### The AI Trading Agent
-<img width="1365" height="630" alt="image" src="https://github.com/user-attachments/assets/e7306558-b9f2-4e79-8e3e-f1d17b723f42" />
-
-### Finance Academy
-<img width="1365" height="629" alt="image" src="https://github.com/user-attachments/assets/b36d34f4-2fea-4b6e-ac89-525ea4653850" />
-
-### Community & Grow
-<img width="1362" height="628" alt="image" src="https://github.com/user-attachments/assets/9d6e3e43-40fb-4ab4-b0c7-f0e3dcecabd2" />
-
 ---
 
 ## 🏁 Final Project Status
