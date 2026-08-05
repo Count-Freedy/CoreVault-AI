@@ -42,15 +42,17 @@ In the era of extreme market volatility, traditional dashboards are too static. 
 ---
 
 ## 🛠️ Technology Stack
-- **Frontend**: Next.js 14, TypeScript
-- **Backend**: FastAPI + Flask
-- **AI Engine**: Qwen-2.5-72B API (for financial sentiment/deep audit) + Scikitlearn/XGBoost (for price prediction)
-- **Data Source**: yfinance (for real-time stock data) + Alpha Vantage + CoinGecko API (real-time crypto currency)
-- **State Management**: React Hooks (useAuth, useSentinel) & Universal Pulse Engine.
-- **Styling**: Vanilla CSS + Tailwind utility layer for institutional glassmorphism.
-- **Animations**: Framer Motion (Smooth page transitions & 🚨 alert pulses).
-- **Charts**: Recharts (Mark-to-market performance audit).
-- **Identity**: `qrcode.react` with custom SVG data injection for scannable passes.
+| Component | Technology |
+| :--- | :--- |
+|**Frontend**| Next.js 14, TypeScript|
+|**Backend**| FastAPI + Flask|
+|**AI Engine**| Qwen-2.5-72B API (for financial sentiment/deep audit) + Scikitlearn/XGBoost (for price prediction)|
+|**Data Source**| yfinance (for real-time stock data) + Alpha Vantage + CoinGecko API (real-time crypto currency)|
+|**State Management**| React Hooks (useAuth, useSentinel) & Universal Pulse Engine|
+|**Styling**| Vanilla CSS + Tailwind utility layer for institutional glassmorphism|
+|**Animations**| Framer Motion (Smooth page transitions & 🚨 alert pulses)|
+|**Charts**| Recharts (Mark-to-market performance audit)|
+|**Identity**| `qrcode.react` with custom SVG data injection for scannable passes|
 
 ---
 
