@@ -36,11 +36,6 @@ In the era of extreme market volatility, traditional dashboards are too static. 
 
 ---
 
-## Technical Flowchart
-<img width="881" height="661" alt="image" src="https://github.com/user-attachments/assets/c3d2774d-b13f-4950-8af0-eefc37949671" />
-
----
-
 ## 🛠️ Technology Stack
 | Component | Technology |
 | :--- | :--- |
@@ -53,6 +48,11 @@ In the era of extreme market volatility, traditional dashboards are too static. 
 |**Animations**| Framer Motion (Smooth page transitions & 🚨 alert pulses)|
 |**Charts**| Recharts (Mark-to-market performance audit)|
 |**Identity**| `qrcode.react` with custom SVG data injection for scannable passes|
+
+---
+
+## Technical Flowchart
+<img width="881" height="661" alt="image" src="https://github.com/user-attachments/assets/c3d2774d-b13f-4950-8af0-eefc37949671" />
 
 ---
 
