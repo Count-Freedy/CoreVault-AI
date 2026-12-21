@@ -1916,7 +1916,7 @@ function SettingsPage() {
                 </div>
                 <div className="space-y-1">
                   <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Contact</p>
-                  <p className="font-medium text-lg">{user?.contact || "7666261702"}</p>
+                  <p className="font-medium text-lg">{user?.contact || "Not provided"}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Primary Role</p>
