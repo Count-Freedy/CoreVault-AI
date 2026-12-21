@@ -48,6 +48,8 @@ declare global {
   }
 }
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // MOCK DATA
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -235,6 +237,15 @@ const ASSET_CATEGORIES = {
     { symbol: "WB_GREEN", name: "World Bank Green Bond", yield: 2.85, change: 0.01, maturity: "5 Years", rating: "AAA" },
   ],
 }
+
+const ALL_ASSETS_BY_SYMBOL = new Map<string, any>(
+  [
+    ...ASSET_CATEGORIES.stocks,
+    ...ASSET_CATEGORIES.crypto,
+    ...ASSET_CATEGORIES.mutualFunds,
+    ...ASSET_CATEGORIES.bonds,
+  ].map((asset) => [asset.symbol, asset])
+)
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // REUSABLE COMPONENTS
@@ -789,7 +800,7 @@ function AIAgentPage({
     if (!autoTrade || holdings.length === 0) return
     const loop = setInterval(async () => {
       try {
-        const response = await fetch("http://localhost:8000/analyze", {
+        const response = await fetch(`${API_BASE_URL}/analyze`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -799,6 +810,7 @@ function AIAgentPage({
             autoTrade: true
           })
         })
+        if (!response.ok) throw new Error(`Backend returned ${response.status}`)
         const data = await response.json()
         const content = data.content || ""
         const jsonMatch = content.match(/```json\n([\s\S]*?)\n```/)
@@ -859,7 +871,7 @@ function AIAgentPage({
     setMessages(prev => [...prev, { role: "assistant", content: "Analyzing via Intelligence Core..." }])
 
     try {
-      const response = await fetch("http://localhost:8000/analyze", {
+      const response = await fetch(`${API_BASE_URL}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -869,6 +881,7 @@ function AIAgentPage({
           outputLanguage: outputLang
         })
       })
+      if (!response.ok) throw new Error(`Backend returned ${response.status}`)
       const data = await response.json()
       let finalContent = data.content || data.result || "No response received."
 
@@ -895,12 +908,12 @@ function AIAgentPage({
 
           const isSell = actionReq.action?.toUpperCase() === 'SELL'
           // If selling "all", we should get exact qty from holdings
-          if (isSell && /all/i.test(userMsg)) {
+          if (isSell && /\ball\b/i.test(userMsg)) {
             const holding = holdings.find((h: any) => h.symbol === actionReq.symbol)
             if (holding) qty = holding.qty
           }
 
-          const hasNowKeyword = /now|immediately|instantly|right away|abhi|turant|all/i.test(userMsg)
+          const hasNowKeyword = /\b(now|immediately|instantly|right away|abhi|turant|all)\b/i.test(userMsg)
           const isBackgroundBot = userMsg.includes("Run background Market Sentinel check")
           const hasLimitKeyword = /when|if it hits|limit|drops to|rises to|target of|at price/i.test(userMsg)
 
@@ -908,8 +921,8 @@ function AIAgentPage({
             // Limit order
             onAddTargetOrder({ symbol: actionReq.symbol, targetPrice: tp, qty, action: (actionReq.action || 'buy').toLowerCase() as 'buy' | 'sell' })
             finalContent = finalContent.replace(jsonMatch[0], `\n> 🎯 **Target order set: ${actionReq.action?.toUpperCase()} ${qty} ${actionReq.symbol} when price hits $${tp}**`)
-          } else if (autoTrade || hasNowKeyword || isSell || !isBackgroundBot) {
-            // Instant execution for explicitly requested actions, or Hired Hand
+          } else if (autoTrade || (hasNowKeyword && !isBackgroundBot)) {
+            // Instant execution only when Hired Hand is enabled or explicitly requested
             if (price > 0) {
               onExecuteTrade({ type: (actionReq.action || 'buy').toLowerCase(), assetType: 'stock', symbol: actionReq.symbol, qty, price })
               onPushNotification('signal', `⚡ ${autoTrade ? 'Hired Hand' : 'Instant'} ${actionReq.action?.toUpperCase()}`, `${actionReq.action?.toUpperCase()} ${qty} ${actionReq.symbol} at $${price.toFixed(2)}`, true)
@@ -937,7 +950,7 @@ function AIAgentPage({
     } catch (error) {
       setMessages(prev => {
         const updated = [...prev]
-        updated[tempIndex] = { role: "assistant", content: "Connection to Intelligence Core failed. Ensure Python backend is running on port 8000." }
+        updated[tempIndex] = { role: "assistant", content: "Connection to Intelligence Core failed. Ensure the backend API is running and reachable." }
         return updated
       })
     }
@@ -1262,6 +1275,13 @@ function PortfolioPage({ livePrices, holdings, balance }: {
   const totalCost = displayHoldings.reduce((acc, p) => acc + p.qty * p.avgPrice, 0)
   const totalReturn = totalCost > 0 ? ((totalValue - totalCost) / totalCost) * 100 : 0
 
+  const allocationData = useMemo(() => [
+    { name: 'Stocks', value: displayHoldings.filter((h: any) => h.type === 'stock').length, color: 'var(--primary)' },
+    { name: 'Crypto', value: displayHoldings.filter((h: any) => h.type === 'crypto').length, color: 'var(--warning)' },
+    { name: 'MF/SIP', value: displayHoldings.filter((h: any) => h.type === 'mf' || h.type === 'sip').length, color: 'var(--success)' },
+    { name: 'Bonds', value: displayHoldings.filter((h: any) => h.type === 'bond').length, color: 'var(--chart-3)' },
+  ].filter(d => d.value > 0), [displayHoldings])
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1295,23 +1315,13 @@ function PortfolioPage({ livePrices, holdings, balance }: {
               <ResponsiveContainer width="100%" height={250}>
                 <RechartsPie>
                   <Pie
-                    data={[
-                      { name: 'Stocks', value: displayHoldings.filter((h: any) => h.type === 'stock').length, color: 'var(--primary)' },
-                      { name: 'Crypto', value: displayHoldings.filter((h: any) => h.type === 'crypto').length, color: 'var(--warning)' },
-                      { name: 'MF/SIP', value: displayHoldings.filter((h: any) => h.type === 'mf' || h.type === 'sip').length, color: 'var(--success)' },
-                      { name: 'Bonds', value: displayHoldings.filter((h: any) => h.type === 'bond').length, color: 'var(--chart-3)' },
-                    ].filter(d => d.value > 0)}
+                    data={allocationData}
                     cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={5} dataKey="value"
                     labelLine={false}
                     label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                   >
-                    {[
-                      { color: 'var(--primary)' },
-                      { color: 'var(--warning)' },
-                      { color: 'var(--success)' },
-                      { color: 'var(--chart-3)' },
-                    ].map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    {allocationData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip contentStyle={{ borderRadius: '12px', background: '#0a0a0a', border: '1px solid var(--primary)' }} />
@@ -1395,7 +1405,7 @@ function PortfolioPage({ livePrices, holdings, balance }: {
                       <td className="text-right p-4">{holding.qty}</td>
                       <td className="text-right p-4">${holding.avgPrice.toFixed(2)}</td>
                       <td className="text-right p-4">
-                        <PriceTicker value={livePrices[holding.symbol] || holding.currentPrice} prefix="$" />
+                        <PriceTicker value={currentPrice} prefix="$" />
                       </td>
                       <td className={`text-right p-4 ${pnl >= 0 ? "text-success" : "text-destructive"}`}>
                         {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
@@ -1433,8 +1443,7 @@ function CommunityPage({ livePrices }: { livePrices: Record<string, number> }) {
 
     // Find top mover from livePrices
     const movers = Object.entries(livePrices).map(([symbol, price]) => {
-      const allAssets: any[] = [...ASSET_CATEGORIES.stocks, ...ASSET_CATEGORIES.crypto, ...ASSET_CATEGORIES.mutualFunds, ...ASSET_CATEGORIES.bonds]
-      const asset = allAssets.find(a => a.symbol === symbol)
+      const asset = ALL_ASSETS_BY_SYMBOL.get(symbol)
       if (asset) {
         const bp = asset.price || asset.nav || asset.yield || asset.monthly || price
         const changePerc = ((price - bp) / bp) * 100
@@ -2186,14 +2195,15 @@ export default function CoreVaultAI() {
     const fetchCrypto = async () => {
       try {
         const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd')
+        if (!res.ok) return
         const data = await res.json()
         setLivePrices(prev => ({
           ...prev,
-          BTC: data.bitcoin.usd,
-          ETH: data.ethereum.usd,
-          SOL: data.solana.usd
+          ...(data?.bitcoin?.usd != null ? { BTC: data.bitcoin.usd } : {}),
+          ...(data?.ethereum?.usd != null ? { ETH: data.ethereum.usd } : {}),
+          ...(data?.solana?.usd != null ? { SOL: data.solana.usd } : {}),
         }))
-      } catch (err) { console.error("API Error:", err) }
+      } catch (err) { console.error("CoinGecko API Error:", err) }
     }
     fetchCrypto()
     const interval = setInterval(fetchCrypto, 60000)
@@ -2281,10 +2291,11 @@ export default function CoreVaultAI() {
 
   const runSentinelCheck = useCallback(async (currentPrices?: Record<string, number>) => {
     const pricesToUse = currentPrices || livePrices
-    // FOR DEMO PURPOSES: If we pass currentPrices manually (Simulation), 
-    // we bypass the backend to ensure a 100% successful and instant AI alert.
+    // FOR DEMO PURPOSES: If we pass currentPrices manually (Simulation),
+    // we bypass the backend to ensure a responsive instant AI alert.
     if (currentPrices && Object.keys(currentPrices).length > 0) {
       const topHolding = holdings[0]
+      if (!topHolding) return
       setTimeout(() => {
         setExitAlert({
           symbol: topHolding.symbol,
@@ -2296,7 +2307,7 @@ export default function CoreVaultAI() {
 
     try {
       const totalValue = holdings.reduce((acc: number, p: any) => acc + p.qty * (pricesToUse[p.symbol] || p.price || 0), 0)
-      const response = await fetch("http://localhost:8000/analyze", {
+      const response = await fetch(`${API_BASE_URL}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -2305,6 +2316,7 @@ export default function CoreVaultAI() {
           autoTrade: false
         })
       })
+      if (!response.ok) return
       const data = await response.json()
       const content = data.content || ""
       if (content.includes("```json")) {
@@ -2345,6 +2357,10 @@ export default function CoreVaultAI() {
     const symbol = holdings[0]?.symbol || "AAPL"
     const crashedPrices = { ...livePrices, [symbol]: (livePrices[symbol] || 100) * 0.7 }
     setLivePrices(crashedPrices)
+    if (holdings.length === 0) {
+      pushNotification('alert', '🚨 Market Anomaly', `${symbol} simulated a 30% drop. Add a holding to trigger an exit alert.`, true)
+      return
+    }
     pushNotification('alert', '🚨 Market Anomaly', `${symbol} is experiencing severe slippage! Sentinel alert triggered.`, true)
 
     // Trigger immediate sentinel check with the crashed prices
@@ -2362,6 +2378,10 @@ export default function CoreVaultAI() {
 
 
   const handleExecuteOrder = (order: any) => {
+    if (!order.qty || order.qty <= 0 || !order.price || order.price <= 0) {
+      pushNotification('alert', `❌ Order failed`, `Invalid order quantity or price.`)
+      return
+    }
     const cost = order.qty * order.price
     let newBalance = walletBalance
     let newHoldings = [...holdings]
@@ -2369,25 +2389,32 @@ export default function CoreVaultAI() {
 
     if (order.type === 'buy') {
       if (cost > walletBalance) {
-        pushNotification('alert', `❌ BUY failed`, `Insufficient funds for ${order.qty} ${order.symbol}.`)
+        pushNotification('alert', `❌ BUY failed`, `Insufficient funds for ${order.qty}${order.symbol}.`)
         return
       }
       newBalance -= cost
-      const existing = newHoldings.find((h: any) => h.symbol === order.symbol)
-      if (existing) {
+      const existingIndex = newHoldings.findIndex((h: any) => h.symbol === order.symbol)
+      if (existingIndex !== -1) {
+        const existing = newHoldings[existingIndex]
         const newQty = existing.qty + order.qty
-        existing.avgPrice = (existing.qty * existing.avgPrice + cost) / newQty
-        existing.qty = newQty
+        newHoldings = newHoldings.map((h: any, idx: number) =>
+          idx === existingIndex
+            ? { ...h, qty: newQty, avgPrice: (existing.qty * existing.avgPrice + cost) / newQty }
+            : h
+        )
       } else {
-        newHoldings.push({
-          symbol: order.symbol,
-          name: order.symbol,
-          qty: order.qty,
-          avgPrice: order.price,
-          type: order.assetType || 'stock'
-        })
+        newHoldings = [
+          ...newHoldings,
+          {
+            symbol: order.symbol,
+            name: order.symbol,
+            qty: order.qty,
+            avgPrice: order.price,
+            type: order.assetType || 'stock'
+          }
+        ]
       }
-      pushNotification('portfolio', `✅ BUY order executed`, `Bought ${order.qty} shares of ${order.symbol} at $${order.price?.toFixed(2)}. Cost: $${cost?.toFixed(2)}.`)
+      pushNotification('portfolio', `✅ BUY order executed`, `Bought ${order.qty} shares of${order.symbol} at $${order.price?.toFixed(2)}. Cost: $${cost?.toFixed(2)}.`)
     } else {
       const existingIndex = newHoldings.findIndex((h: any) => h.symbol === order.symbol)
       if (existingIndex !== -1) {
@@ -2395,13 +2422,15 @@ export default function CoreVaultAI() {
         if (order.qty >= existing.qty) {
           // Sell all
           newBalance += (existing.qty * order.price)
-          newHoldings.splice(existingIndex, 1)
-          pushNotification('portfolio', `✅ SELL order executed`, `Sold all ${existing.qty} shares of ${order.symbol} at $${order.price?.toFixed(2)}. Proceeds: $${(existing.qty * order.price).toFixed(2)}.`)
+          newHoldings = newHoldings.filter((_: any, idx: number) => idx !== existingIndex)
+          pushNotification('portfolio', `✅ SELL order executed`, `Sold all ${existing.qty} shares of${order.symbol} at $${order.price?.toFixed(2)}. Proceeds: $${(existing.qty * order.price).toFixed(2)}.`)
         } else {
           // Sell partial
           newBalance += cost
-          existing.qty -= order.qty
-          pushNotification('portfolio', `✅ SELL order executed`, `Sold ${order.qty} shares of ${order.symbol} at $${order.price?.toFixed(2)}. Proceeds: $${cost?.toFixed(2)}.`)
+          newHoldings = newHoldings.map((h: any, idx: number) =>
+            idx === existingIndex ? { ...h, qty: existing.qty - order.qty } : h
+          )
+          pushNotification('portfolio', `✅ SELL order executed`, `Sold ${order.qty} shares of${order.symbol} at $${order.price?.toFixed(2)}. Proceeds: $${cost?.toFixed(2)}.`)
         }
       } else {
         pushNotification('alert', `❌ SELL failed`, `You do not own any shares of ${order.symbol}.`)
@@ -2474,91 +2503,7 @@ export default function CoreVaultAI() {
           language={aiLanguage}
           setLanguage={setAiLanguage}
           onPushNotification={pushNotification}
-          onAddTargetOrder={(order) => { setTargetOrders(prev => [...prev, { ...order, id: Date.now() }]); pushNotification('signal', `🎯 Target Order Set`, `${order.action.toUpperCase()} ${order.qty} ${order.symbol} when price hits $${order.targetPrice}`, false); setUnreadCount(p => p + 1) }}
-          tradeHistory={tradeHistory}
-        />
-      )
-      case "academy": return (
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-          <AcademyPage onPushNotification={pushNotification} />
-        </motion.div>
-      )
-      case "community": return (
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-          <CommunityPage livePrices={livePrices} />
-        </motion.div>
-      )
-      case "settings": return (
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-          <SettingsPage />
-        </motion.div>
-      )
-      case "stocks":
-      case "mutual-funds":
-      case "sips":
-      case "crypto":
-      case "bonds":
-        return <InvestPage
-          category={currentPage}
-          livePrices={livePrices}
-          onAction={handleOpenOrder}
-          onAddToWatchlist={triggerAddToWatchlist}
-        />
-      default: return (
-        <DashboardPage
-          marketData={marketData}
-          sentimentValue={sentimentValue}
-          livePrices={livePrices}
-          holdings={holdings}
-          balance={walletBalance}
-          tradeHistory={tradeHistory}
-        />
-      )
-    }
-  }, [currentPage, marketData, sentimentValue, livePrices, holdings, walletBalance, tradeHistory, aiMessages, watchlists])
-
-  if (!mounted) return null
-
-  return (
-    <div className="min-h-screen bg-background">
-      <AuthOverlay />
-      <OnboardingOverlay />
-      {/* Auto-hiding Navbar */}
-      <motion.header
-        initial={{ y: 0 }}
-        animate={{ y: navVisible ? 0 : -100 }}
-        transition={{ duration: 0.3 }}
-        className="fixed top-0 left-0 right-0 z-50 glass border-b"
-      >
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          {/* Logo */}
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
-              <Sparkles className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="font-bold text-xl hidden sm:block">CoreVault AI</span>
-          </div>
-
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
-            {NAV_ITEMS.map((item) => (
-              <Button
-                key={item.id}
-                variant={currentPage === item.id ? "secondary" : "ghost"}
-                size="sm"
-                onClick={() => setCurrentPage(item.id)}
-                className="gap-2"
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Button>
-            ))}
-            {/* Invest Mega Menu */}
-            <div className="relative" onMouseEnter={() => setInvestMenuOpen(true)} onMouseLeave={() => setInvestMenuOpen(false)}>
-              <Button variant="ghost" size="sm" className="gap-2">
-                <TrendingUp className="h-4 w-4" />
-                Invest
-                <ChevronDown className={`h-4 w-4 transition-transform ${investMenuOpen ? "rotate-180" : ""}`} />
+          onAddTargetOrder={(order) => { setTargetOrders(prev => [...prev, { ...order, id: Date.now() }]); pushNotification('signal', `🎯 Target Order Set`, `${order.action.toUpperCase()}${order.qty} ${order.symbol} when price hits$${order.targetPrice}`, false); setUnreadCount(p => p + 1) }} tradeHistory={tradeHistory} /> ) case "academy": return ( <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}> <AcademyPage onPushNotification={pushNotification} /> </motion.div> ) case "community": return ( <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}> <CommunityPage livePrices={livePrices} /> </motion.div> ) case "settings": return ( <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}> <SettingsPage /> </motion.div> ) case "stocks": case "mutual-funds": case "sips": case "crypto": case "bonds": return <InvestPage category={currentPage} livePrices={livePrices} onAction={handleOpenOrder} onAddToWatchlist={triggerAddToWatchlist} /> default: return ( <DashboardPage marketData={marketData} sentimentValue={sentimentValue} livePrices={livePrices} holdings={holdings} balance={walletBalance} tradeHistory={tradeHistory} /> ) } }, [currentPage, marketData, sentimentValue, livePrices, holdings, walletBalance, tradeHistory, aiMessages, aiLanguage, watchlists])  if (!mounted) return null  return ( <div className="min-h-screen bg-background"> <AuthOverlay /> <OnboardingOverlay /> {/* Auto-hiding Navbar */} <motion.header initial={{ y: 0 }} animate={{ y: navVisible ? 0 : -100 }} transition={{ duration: 0.3 }} className="fixed top-0 left-0 right-0 z-50 glass border-b" > <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between"> {/* Logo */} <div className="flex items-center gap-3"> <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center"> <Sparkles className="h-5 w-5 text-primary-foreground" /> </div> <span className="font-bold text-xl hidden sm:block">CoreVault AI</span> </div>  {/* Desktop Navigation */} <nav className="hidden lg:flex items-center gap-1"> {NAV_ITEMS.map((item) => ( <Button key={item.id} variant={currentPage === item.id ? "secondary" : "ghost"} size="sm" onClick={() => setCurrentPage(item.id)} className="gap-2" > <item.icon className="h-4 w-4" /> {item.label} </Button> ))} {/* Invest Mega Menu */} <div className="relative" onMouseEnter={() => setInvestMenuOpen(true)} onMouseLeave={() => setInvestMenuOpen(false)}> <Button variant="ghost" size="sm" className="gap-2"> <TrendingUp className="h-4 w-4" /> Invest <ChevronDown className={`h-4 w-4 transition-transform ${investMenuOpen ? "rotate-180" : ""}`} />
               </Button>
               <AnimatePresence>
                 {investMenuOpen && (
